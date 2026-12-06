@@ -1,0 +1,130 @@
+
+package com.project.back_end.controllers;
+
+import com.project.back_end.services.PrescriptionService;
+import com.project.back_end.services.TokenService;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/prescriptions")
+@CrossOrigin(origins = "*")
+public class PrescriptionController {
+
+    private final PrescriptionService prescriptionService;
+    private final TokenService tokenService;
+
+    public PrescriptionController(
+            PrescriptionService prescriptionService,
+            TokenService tokenService) {
+        this.prescriptionService = prescriptionService;
+        this.tokenService = tokenService;
+    }
+
+    @PostMapping
+    public ResponseEntity<Map<String, Object>> createPrescription(
+            @RequestHeader("Authorization") String authorization,
+            @Valid @RequestBody PrescriptionRequest request) {
+
+        Map<String, Object> response = new HashMap<>();
+
+        String token = authorization.replace("Bearer ", "");
+
+        if (!tokenService.validateToken(token)) {
+            response.put("success", false);
+            response.put("message", "Invalid or expired authentication token");
+
+            return ResponseEntity
+                    .status(HttpStatus.UNAUTHORIZED)
+                    .body(response);
+        }
+
+        try {
+            var prescription = prescriptionService.savePrescription(
+                    request.getAppointmentId(),
+                    request.getMedication(),
+                    request.getDosage(),
+                    request.getInstructions()
+            );
+
+            response.put("success", true);
+            response.put("message", "Prescription saved successfully");
+            response.put("prescription", prescription);
+
+            return ResponseEntity
+                    .status(HttpStatus.CREATED)
+                    .body(response);
+
+        } catch (IllegalArgumentException e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+
+            return ResponseEntity
+                    .badRequest()
+                    .body(response);
+
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "Unable to save prescription");
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(response);
+        }
+    }
+
+    public static class PrescriptionRequest {
+
+        @NotNull(message = "Appointment ID is required")
+        private Long appointmentId;
+
+        @NotBlank(message = "Medication is required")
+        private String medication;
+
+        @NotBlank(message = "Dosage is required")
+        private String dosage;
+
+        private String instructions;
+
+        public Long getAppointmentId() {
+            return appointmentId;
+        }
+
+        public void setAppointmentId(Long appointmentId) {
+            this.appointmentId = appointmentId;
+        }
+
+        public String getMedication() {
+            return medication;
+        }
+
+        public void setMedication(String medication) {
+            this.medication = medication;
+        }
+
+        public String getDosage() {
+            return dosage;
+        }
+
+        public void setDosage(String dosage) {
+            this.dosage = dosage;
+        }
+
+        public String getInstructions() {
+            return instructions;
+        }
+
+        public void setInstructions(String instructions) {
+            this.instructions = instructions;
+        }
+    }
+}
